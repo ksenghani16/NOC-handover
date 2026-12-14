@@ -1,0 +1,705 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Night shift handover · NOC-8493</title>
+<style>
+  :root {
+    --bg: #f3f5f8; --card: #ffffff; --ink: #172230; --muted: #5b6776; --line: #dde2e8; --soft: #f7f9fb;
+    --down: #d1432f; --blip: #efa798; --plan: #3b74c9; --sleep: #e0a100; --ok: #cfe8da; --traffic: #1f7a8c;
+    --day1: #7b8896; --miss: #c9ced4; --gone: #59626c; --focus: #1d5fd1;
+    --sans: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 64px; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 var(--sans); }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  code, .mono { font-family: var(--mono); font-size: .92em; }
+  b { font-weight: 650; }
+
+  /* top bar */
+  nav { position: sticky; top: 0; z-index: 20; background: #101b29; color: #fff; display: flex; gap: 4px; align-items: center; padding: 0 16px; height: 48px; overflow-x: auto; }
+  nav .brand { font-weight: 700; margin-right: 14px; white-space: nowrap; }
+  nav a { color: #c9d4e2; text-decoration: none; padding: 6px 12px; border-radius: 6px; font-size: 14px; white-space: nowrap; }
+  nav a:hover { background: #22324a; color: #fff; }
+  main { max-width: 1280px; margin: 0 auto; padding: 22px 18px 70px; }
+  h1 { font-size: 28px; margin: 0 0 4px; }
+  h2 { font-size: 21px; margin: 0 0 4px; }
+  h3 { font-size: 16px; margin: 0 0 8px; }
+  .sub, .lede { color: var(--muted); margin: 0; }
+  .lede { max-width: 80ch; margin: 0 0 12px; }
+  section { margin-top: 34px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; box-shadow: 0 1px 2px rgba(16,27,41,.04); }
+
+  /* how to use */
+  .howto { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 14px; font-size: 13.5px; color: var(--muted); }
+  .howto span::before { content: "●"; color: var(--focus); margin-right: 6px; font-size: 10px; vertical-align: 1px; }
+
+  /* what happened */
+  .story { margin-top: 16px; border-left: 5px solid var(--down); }
+  .story ul { list-style: none; margin: 8px 0 0; padding: 0; }
+  .story li { display: flex; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); }
+  .story li:first-child { border-top: 0; }
+  .story .ic { flex: none; width: 22px; height: 22px; border-radius: 50%; color: #fff; font-size: 13px; font-weight: 700; display: grid; place-items: center; margin-top: 1px; }
+  .ic.bad { background: var(--down); } .ic.warn { background: var(--sleep); } .ic.info { background: var(--plan); }
+
+  /* KPI cards */
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 16px; }
+  .kpi { border-top: 4px solid var(--line); cursor: help; }
+  .kpi.red { border-top-color: var(--down); } .kpi.blue { border-top-color: var(--plan); } .kpi.amber { border-top-color: var(--sleep); } .kpi.teal { border-top-color: var(--traffic); }
+  .kpi .l { color: var(--muted); font-size: 13px; }
+  .kpi .v { font-size: 30px; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .kpi .s { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+
+  /* toolbar + zoom chip */
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0 10px; }
+  .bar .grow { flex: 1; }
+  button, select, input[type=search] { font: inherit; font-size: 14px; border: 1px solid #b9c2cd; background: #fff; color: var(--ink); border-radius: 8px; padding: 6px 12px; }
+  button { cursor: pointer; }
+  button:hover { background: #eef2f6; }
+  button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .zoomchip { display: none; align-items: center; gap: 10px; background: #e7f0ff; border: 1px solid #b7d0fb; border-radius: 999px; padding: 4px 6px 4px 14px; font-size: 13.5px; }
+  .zoomchip button { padding: 3px 12px; border-radius: 999px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--muted); align-items: center; }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; border: 1px solid rgba(0,0,0,.12); }
+  .legend label { color: var(--ink); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+  .charttitle { font-weight: 650; font-size: 14px; margin: 6px 0 0 56px; }
+  .charttitle small { font-weight: 400; color: var(--muted); }
+  .hint { font-size: 12.5px; color: var(--muted); margin: 8px 0 0; }
+  svg text { font-family: var(--sans); }
+  .chart svg { display: block; touch-action: none; }
+
+  /* heatmap */
+  .hmwrap { position: relative; }
+  .scroller { max-height: 560px; overflow-y: auto; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); position: relative; }
+  #hm { position: relative; }
+  #map { display: block; cursor: crosshair; }
+  #hlr, #hlc, #hsel { position: absolute; pointer-events: none; display: none; }
+  #hlr { background: rgba(23,34,48,.10); left: 0; right: 0; border-top: 1px solid rgba(23,34,48,.45); border-bottom: 1px solid rgba(23,34,48,.45); }
+  #hlc { background: rgba(23,34,48,.10); top: 0; bottom: 0; border-left: 1px solid rgba(23,34,48,.45); border-right: 1px solid rgba(23,34,48,.45); }
+  #hsel { background: rgba(59,116,201,.25); border: 1px dashed var(--plan); top: 0; bottom: 0; }
+  .empty { padding: 30px; text-align: center; color: var(--muted); }
+
+  /* tooltip */
+  #tip { position: fixed; z-index: 50; pointer-events: none; display: none; background: #101b29; color: #fff; padding: 8px 11px; border-radius: 8px; font-size: 12.5px; line-height: 1.5; max-width: 330px; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+  #tip i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; }
+  #tip .m { color: #aab8c9; }
+
+  /* tables */
+  .tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; vertical-align: middle; }
+  th { background: var(--soft); font-size: 13px; position: sticky; top: 0; }
+  th button { all: unset; cursor: pointer; font-weight: 650; }
+  th button:hover { text-decoration: underline; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tr.clickable { cursor: pointer; }
+  tr.clickable:hover { background: #f1f6fd; }
+  tr[aria-selected="true"] { background: #e3edfc; }
+  td.num, th.num { text-align: right; }
+  .tag { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12.5px; font-weight: 600; }
+  .tag.un { background: #fbe4df; color: #a42f1e; } .tag.pl { background: #e1ebfa; color: #25549a; } .tag.sl { background: #fcefc9; color: #7a5600; }
+  .durbar { display: inline-block; height: 8px; border-radius: 4px; vertical-align: middle; margin-right: 8px; min-width: 3px; }
+  .note { font-size: 12.5px; color: var(--muted); }
+
+  /* cards for sleeping cells */
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(480px, 1fr)); gap: 14px; }
+  .sleepcard { border-left: 5px solid var(--sleep); }
+  .sleepcard header { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .sleepcard p { margin: 4px 0 10px; }
+  .stats { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .stat { background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 12.5px; flex: 1 1 130px; }
+  .stat b { display: block; font-size: 15px; }
+  .stat .z { color: var(--down); }
+  .callout { border-left: 4px solid var(--sleep); background: #fdf3da; padding: 10px 14px; border-radius: 0 8px 8px 0; }
+  dl.kv { margin: 0; display: grid; grid-template-columns: 1fr auto; }
+  dl.kv dt, dl.kv dd { margin: 0; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  dl.kv dd { text-align: right; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 20px; }
+  #cellpanel { display: none; margin-top: 14px; }
+  #cellpanel .top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  footer { margin-top: 40px; color: var(--muted); font-size: 13px; }
+  #err { display: none; background: #fbe3e0; border-left: 5px solid var(--down); padding: 12px 16px; border-radius: 8px; margin-top: 16px; }
+  .help { display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: #dfe6ee; color: #44505e; font-size: 11px; font-weight: 700; cursor: help; margin-left: 6px; vertical-align: 1px; }
+</style>
+</head>
+<body>
+<nav aria-label="Sections">
+  <span class="brand">NOC handover</span>
+  <a href="#overview">Overview</a><a href="#timeline">Timeline</a><a href="#mapsec">Cell map</a>
+  <a href="#incsec">Incidents</a><a href="#sleepsec">Sleeping cells</a><a href="#notes">Checks</a>
+</nav>
+<main>
+  <header id="overview">
+    <h1>Night shift handover</h1>
+    <p class="sub" id="feedline">Loading the feed…</p>
+    <div class="howto" aria-label="How to use this page">
+      <span><b>Hover</b> any chart, bar, row or square to see its details</span>
+      <span><b>Drag</b> across a chart or the map to zoom into a time range</span>
+      <span><b>Click</b> an incident, a sleeping cell or a map row to find it</span>
+      <span>All times are India time (IST) unless stated</span>
+    </div>
+  </header>
+  <div id="err" role="alert"></div>
+
+  <div class="card story" id="story"><h2>What happened, in plain words</h2><ul id="storylist"></ul></div>
+  <div class="kpis" id="kpis" aria-label="Headline numbers"></div>
+
+  <section id="timeline">
+    <h2>Timeline: traffic and outages across the 48 hours</h2>
+    <p class="lede">Top chart: how much data the whole network carried in each 5 minutes. Bottom chart: how many cells were down in each 5 minutes. Drag across either chart to zoom; everything below follows the zoom.</p>
+    <div class="card">
+      <div class="bar">
+        <div class="legend" id="tlegend"></div><div class="grow"></div>
+        <div class="zoomchip" id="zoomchip"><span id="zoomtext"></span><button type="button" id="zoomreset">Show all 48 h</button></div>
+      </div>
+      <div class="charttitle">Network traffic <small>(GB per 5 minutes)</small></div>
+      <div class="chart" id="ch-traffic"></div>
+      <div class="charttitle">Cells down <small>(number of cells with no service in each 5 minutes)</small></div>
+      <div class="chart" id="ch-down"></div>
+    </div>
+  </section>
+
+  <section id="mapsec">
+    <h2>Cell map: every cell, every 5 minutes</h2>
+    <p class="lede">One row per cell, one column per 5 minutes. Green is healthy. Hover a square to see which cell, when and what happened. Click a row to open that cell's own chart.</p>
+    <div class="card">
+      <div class="bar">
+        <input type="search" id="q" placeholder="Find a cell or site, e.g. MH2812" aria-label="Find a cell or site">
+        <select id="vend" aria-label="Filter by vendor"><option value="">All vendors</option></select>
+        <span role="group" aria-label="Which cells">
+          <button type="button" id="rf-all" aria-pressed="true">All cells</button>
+          <button type="button" id="rf-prob" aria-pressed="false">Only cells with problems</button>
+        </span>
+        <div class="grow"></div>
+        <span class="note" id="rowcount"></span>
+      </div>
+      <div class="legend" id="legend" style="margin-bottom:8px"></div>
+      <div class="hmwrap">
+        <div class="scroller" id="scroller">
+          <div id="hm"><canvas id="map" data-live="1" aria-label="Map of all cells over time. The incident table lists the same events."></canvas><div id="hlr"></div><div id="hlc"></div><div id="hsel"></div></div>
+        </div>
+        <svg id="hmaxis" height="26" style="display:block;width:100%"></svg>
+      </div>
+      <p class="hint">Tip: use “Only cells with problems” to get big, labelled rows. Drag left-right on the map to zoom.</p>
+      <div class="card" id="cellpanel" style="box-shadow:none;background:var(--soft)"></div>
+    </div>
+  </section>
+
+  <section id="incsec">
+    <h2>Incidents</h2>
+    <p class="lede">An incident is a cell that was down for 2 or more 5-minute intervals in a row (so at least 10 minutes). Overlapping incidents on the same site count once. <b>Planned</b> means the whole incident sits inside an approved maintenance window for that site (shown as a pale blue band).</p>
+    <div class="card">
+      <div class="bar" id="incfilter" role="group" aria-label="Filter incidents"></div>
+      <div class="chart" id="ch-gantt"></div>
+      <p class="hint">Each bar is one incident. Hover for details, click to locate it on the map.</p>
+    </div>
+    <div class="tablewrap" style="margin-top:12px"><table id="inctable"></table></div>
+  </section>
+
+  <section id="sleepsec">
+    <h2>Sleeping cells</h2>
+    <p class="lede" id="sleeplede"></p>
+    <div class="grid2" id="sleepcards"></div>
+  </section>
+
+  <section id="notes">
+    <h2>Checks and numbers</h2>
+    <div class="cols">
+      <div>
+        <h3>The data dictionary vs the data</h3>
+        <div class="callout" id="dictnote"></div>
+        <h3 style="margin-top:18px">Approved maintenance: did the work happen?</h3>
+        <div class="tablewrap"><table id="matable"></table></div>
+      </div>
+      <div>
+        <h3>Numbers for the answers page</h3>
+        <div class="card"><dl class="kv" id="answers"></dl></div>
+      </div>
+    </div>
+  </section>
+  <footer id="foot"></footer>
+</main>
+<div id="tip" role="tooltip"></div>
+
+<script>
+"use strict";
+/* ============ helpers ============ */
+const $ = (s) => document.querySelector(s);
+const NSVG = "http://www.w3.org/2000/svg";
+function el(tag, attrs, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") n.className = v;
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) n.setAttribute(k, v);
+  }
+  for (const c of kids.flat()) if (c != null) n.append(c.nodeType ? c : document.createTextNode(String(c)));
+  return n;
+}
+function sv(tag, attrs, text) {
+  const n = document.createElementNS(NSVG, tag);
+  for (const [k, v] of Object.entries(attrs || {})) n.setAttribute(k, v);
+  if (text != null) n.textContent = text;
+  return n;
+}
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const nf = (x, d = 0) => (x == null ? "–" : Number(x).toLocaleString("en-IN", { maximumFractionDigits: d, minimumFractionDigits: d }));
+async function getJSON(url) { const r = await fetch(url); if (!r.ok) throw new Error(url + " returned " + r.status); return r.json(); }
+const sw = (c) => `<i style="background:${c}"></i>`;
+
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"], DOW = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+const IST = 19800000, p2 = (n) => String(n).padStart(2, "0");
+let FEED_MS = 0, NS = 576, DAY2 = 288;
+const dateAt = (slot, ist = true) => new Date(FEED_MS + slot * 300000 + (ist ? IST : 0));
+function when(slot, ist = true) { const d = dateAt(slot, ist); return `${p2(d.getUTCDate())} ${MON[d.getUTCMonth()]} ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`; }
+function whenLong(slot) { const d = dateAt(slot); return `${DOW[d.getUTCDay()]} ${p2(d.getUTCDate())} ${MON[d.getUTCMonth()]}, ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`; }
+function clock(slot) { const d = dateAt(slot); return `${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`; }
+function span(m) { return m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? " " + (m % 60) + " min" : ""}` : `${m} min`; }
+function niceMax(v) { const p = Math.pow(10, Math.floor(Math.log10(v))), f = v / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p; }
+function compact(v) { return v >= 1000 ? nf(v / 1000, v % 1000 ? 1 : 0) + "k" : nf(v, v < 10 && v % 1 ? 1 : 0); }
+function timeTicks(a, b) {                 /* nice clock ticks in IST for slots a..b */
+  const hrs = ((b - a) * 5) / 60, steps = [0.5, 1, 2, 3, 6, 12, 24];
+  const step = (steps.find((s) => hrs / s <= 9) || 24) * 3600000, off = FEED_MS + IST, out = [];
+  for (let t = Math.ceil((off + a * 300000) / step) * step; t < off + b * 300000; t += step) {
+    const i = (t - off) / 300000, d = new Date(t), mid = d.getUTCHours() === 0 && d.getUTCMinutes() === 0;
+    out.push({ i, strong: mid, label: mid ? `${p2(d.getUTCDate())} ${MON[d.getUTCMonth()]}` : `${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}` });
+  }
+  return out;
+}
+
+/* ============ tooltip ============ */
+const tip = $("#tip");
+function showTip(ev, html) {
+  tip.innerHTML = html; tip.style.display = "block";
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = ev.clientX + 16, y = ev.clientY + 16;
+  if (x + w > innerWidth - 8) x = ev.clientX - w - 16;
+  if (y + h > innerHeight - 8) y = ev.clientY - h - 16;
+  tip.style.left = Math.max(4, x) + "px"; tip.style.top = Math.max(4, y) + "px";
+}
+const hideTip = () => (tip.style.display = "none");
+for (const t of ["mouseover", "mousemove"]) document.addEventListener(t, (e) => {
+  const n = e.target.closest && e.target.closest("[data-tip]");
+  if (n) showTip(e, esc(n.dataset.tip)); else if (!e.target.closest("[data-live]")) hideTip();
+});
+
+/* ============ state ============ */
+const COL = { ".": "#cfe8da", D: "#d1432f", P: "#3b74c9", d: "#efa798", M: "#c9ced4", X: "#59626c" };
+const SLEEPC = "#e0a100";
+const STATE_NAME = { ".": "Available", D: "Down: unplanned incident", P: "Down: planned maintenance", d: "Down for a single interval (a blip, not an incident)", M: "No row received (this is not an outage)", X: "Decommissioned (silence is expected)" };
+const S = { heat: null, incidents: [], sleeping: [], rowOf: {}, view: [0, 576], sel: null, showSleep: true, filter: "all", sort: { key: "start", dir: 1 },
+  rowMode: "all", q: "", vendor: "", R: [], sleepMask: {}, per: null, windows: [], selInc: null, gb: [] };
+
+/* ============ generic chart (SVG, hover crosshair, drag to zoom) ============ */
+function chart(host, o) {
+  host.replaceChildren();
+  const W = Math.max(320, host.clientWidth), H = o.h, m = { l: o.ml ?? 56, r: 14, t: 10, b: 26 };
+  const [a, b] = o.view || [0, o.n], pw = W - m.l - m.r, ph = H - m.t - m.b;
+  const X = (i) => m.l + ((i - a) / (b - a)) * pw;
+  const lo = Math.max(0, Math.floor(a)), hi = Math.min(o.n, Math.ceil(b));
+  let ymax = o.ymax || 0;
+  if (!o.ymax) for (const L of o.layers) for (let i = lo; i < hi; i++) {
+    const v = L.stack ? L.stack.reduce((s, ar) => s + (ar[i] || 0), 0) : L.data[i] || 0; if (v > ymax) ymax = v;
+  }
+  ymax = o.int ? Math.max(4, Math.ceil(ymax / 4) * 4) : niceMax(ymax || 1);
+  const Y = (v) => m.t + ph - (v / ymax) * ph;
+  const svg = sv("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": o.label || "chart" });
+  for (let k = 0; k <= 4; k++) {
+    const v = (ymax * k) / 4, y = Y(v);
+    svg.append(sv("line", { x1: m.l, x2: W - m.r, y1: y, y2: y, stroke: k ? "#e6eaef" : "#aab4bf" }), sv("text", { x: m.l - 7, y: y + 4, "text-anchor": "end", "font-size": 11.5, fill: "#5b6776" }, (o.yFmt || compact)(v)));
+  }
+  for (const t of o.ticks(a, b)) {
+    const x = X(t.i);
+    svg.append(sv("line", { x1: x, x2: x, y1: m.t, y2: m.t + ph, stroke: t.strong ? "#b4bdc8" : "#eef1f4" }), sv("text", { x, y: H - 8, "text-anchor": "middle", "font-size": 11.5, fill: t.strong ? "#172230" : "#5b6776", "font-weight": t.strong ? 650 : 400 }, t.label));
+  }
+  for (const bd of o.bands || []) {
+    const x1 = X(Math.max(a, bd.a)), x2 = X(Math.min(b, bd.b));
+    if (x2 > x1) svg.append(sv("rect", { x: x1, y: m.t, width: Math.max(1, x2 - x1), height: ph, fill: bd.color, opacity: bd.opacity ?? 0.25 }));
+  }
+  for (const v of o.vlines || []) if (v.i > a && v.i < b) {
+    const x = X(v.i);
+    svg.append(sv("line", { x1: x, x2: x, y1: m.t, y2: m.t + ph, stroke: "#172230", "stroke-dasharray": "4 3", opacity: 0.6 }), sv("text", { x: x + 5, y: m.t + 11, "font-size": 11, fill: "#172230" }, v.label));
+  }
+  const bw = Math.max(1, pw / (b - a));
+  for (const L of o.layers) {
+    if (L.stack) {
+      for (let i = lo; i < hi; i++) { let base = 0; L.stack.forEach((ar, k) => { const v = ar[i] || 0; if (v) { svg.append(sv("rect", { x: X(i), y: Y(base + v), width: bw, height: Math.max(1, Y(base) - Y(base + v)), fill: L.colors[k] })); base += v; } }); }
+    } else {
+      let d = "", pen = false, first = null, last = null;
+      for (let i = lo; i < hi; i++) { const v = L.data[i]; if (v == null) { pen = false; continue; } const x = X(i + 0.5); d += (pen ? "L" : "M") + x.toFixed(1) + " " + Y(v).toFixed(1); pen = true; if (first == null) first = x; last = x; }
+      if (!d) continue;
+      if (L.type === "area") svg.append(sv("path", { d: d + `L${last} ${Y(0)}L${first} ${Y(0)}Z`, fill: L.color, opacity: 0.18 }));
+      svg.append(sv("path", { d, fill: "none", stroke: L.color, "stroke-width": L.width || 1.6, "stroke-linejoin": "round", "stroke-dasharray": L.dash || "" }));
+    }
+  }
+  /* interaction layer */
+  const cross = sv("line", { y1: m.t, y2: m.t + ph, stroke: "#172230", "stroke-width": 1, opacity: 0, "pointer-events": "none" });
+  const dots = o.layers.filter((L) => !L.stack).map((L) => sv("circle", { r: 4, fill: "#fff", stroke: L.color, "stroke-width": 2, opacity: 0, "pointer-events": "none" }));
+  const brush = sv("rect", { y: m.t, height: ph, fill: "#3b74c9", opacity: 0, "pointer-events": "none" });
+  const ov = sv("rect", { x: m.l, y: m.t, width: pw, height: ph, fill: "transparent", style: o.onBrush ? "cursor:crosshair" : "" });
+  ov.setAttribute("data-live", "1");
+  svg.append(brush, cross, ...dots, ov);
+  const at = (ev) => { const r = svg.getBoundingClientRect(), px = Math.max(m.l, Math.min(W - m.r, ev.clientX - r.left)); return { px, i: Math.min(hi - 1, Math.max(lo, Math.floor(a + ((px - m.l) / pw) * (b - a)))) }; };
+  let down = null;
+  ov.addEventListener("pointermove", (ev) => {
+    const { px, i } = at(ev);
+    if (down != null) {
+      const x1 = Math.min(down, px); brush.setAttribute("x", x1); brush.setAttribute("width", Math.abs(px - down)); brush.setAttribute("opacity", 0.22);
+      showTip(ev, `<b>Zoom to ${whenLong(Math.floor(a + ((Math.min(down, px) - m.l) / pw) * (b - a)))} → ${whenLong(Math.ceil(a + ((Math.max(down, px) - m.l) / pw) * (b - a)))}</b><br><span class="m">release to zoom</span>`);
+      return;
+    }
+    const x = X(i + 0.5); cross.setAttribute("x1", x); cross.setAttribute("x2", x); cross.setAttribute("opacity", 0.5);
+    const pl = o.layers.filter((L) => !L.stack);
+    dots.forEach((d, k) => { const v = pl[k].data[i]; if (v == null) d.setAttribute("opacity", 0); else { d.setAttribute("cx", x); d.setAttribute("cy", Y(v)); d.setAttribute("opacity", 1); } });
+    showTip(ev, o.tip(i));
+  });
+  ov.addEventListener("pointerleave", () => { if (down == null) { cross.setAttribute("opacity", 0); dots.forEach((d) => d.setAttribute("opacity", 0)); hideTip(); } });
+  if (o.onBrush) {
+    ov.addEventListener("pointerdown", (ev) => { down = at(ev).px; ov.setPointerCapture(ev.pointerId); cross.setAttribute("opacity", 0); });
+    ov.addEventListener("pointerup", (ev) => {
+      if (down == null) return;
+      const px = at(ev).px, x1 = Math.min(down, px), x2 = Math.max(down, px); down = null; brush.setAttribute("opacity", 0); hideTip();
+      if (x2 - x1 > 8) o.onBrush(a + ((x1 - m.l) / pw) * (b - a), a + ((x2 - m.l) / pw) * (b - a));
+    });
+  }
+  host.append(svg);
+}
+
+/* ============ headline: story + KPI cards ============ */
+function story(sum) {
+  const a = sum.answers, items = [], L = a.longest_unplanned_incident;
+  items.push(["bad", el("span", {}, el("b", {}, `${a.incidents_unplanned} unplanned outages`), ` hit the network (a cell down for 10 minutes or more, outside any approved work).`,
+    L ? ` The longest was at site ${L.site_id}: ${span(L.minutes)}, starting ${L.start_ist.slice(5)} IST.` : "")]);
+  items.push(["info", el("span", {}, el("b", {}, `${a.incidents_planned} more outages were planned`), " maintenance, fully inside an approved window.")]);
+  const nodo = sum.maintenance_check.filter((w) => !w.work_seen);
+  if (nodo.length) items.push(["warn", el("span", {}, el("b", {}, `${nodo.length} approved window${nodo.length > 1 ? "s" : ""} show no work at all`), ` (${nodo.map((w) => w.ticket).join(", ")}). Approved does not mean it happened.`)]);
+  if (S.sleeping.length) items.push(["warn", el("span", {}, el("b", {}, `${S.sleeping.length} cell${S.sleeping.length > 1 ? "s" : ""} are “on” but silent`), `: ${S.sleeping.map((s) => s.cell_id).join(", ")}. They report as available but carry no traffic at a time they were busy the day before.`)]);
+  const ch = a.day1_traffic_gb ? ((a.day2_traffic_gb - a.day1_traffic_gb) / a.day1_traffic_gb) * 100 : 0;
+  items.push(["info", el("span", {}, `The network carried `, el("b", {}, nf(a.total_traffic_gb, 0) + " GB"), ` in 48 hours. Day 2 was ${nf(Math.abs(ch), 1)}% ${ch < 0 ? "lower" : "higher"} than day 1.`)]);
+  items.push(["info", el("span", {}, `${nf(a.isolated_down_intervals_not_incidents)} single down intervals were ignored (an incident needs 2 in a row), and ${nf(a.missing_intervals_excluding_decommissioned)} missing rows were not counted as outages.`)]);
+  const mark = { bad: "!", warn: "?", info: "i" };
+  $("#storylist").replaceChildren(...items.map(([k, n]) => el("li", {}, el("span", { class: "ic " + k }, mark[k]), n)));
+}
+function kpis(a) {
+  const ch = a.day1_traffic_gb ? ((a.day2_traffic_gb - a.day1_traffic_gb) / a.day1_traffic_gb) * 100 : 0;
+  const c = (cls, l, v, s, tipText) => el("div", { class: "card kpi " + cls, "data-tip": tipText, tabindex: "0" }, el("div", { class: "l" }, l), el("div", { class: "v" }, v), el("div", { class: "s" }, s));
+  $("#kpis").replaceChildren(
+    c("teal", "Traffic carried", nf(a.total_traffic_gb, 1) + " GB", `day 1 ${nf(a.day1_traffic_gb, 0)} · day 2 ${nf(a.day2_traffic_gb, 0)} GB (${ch < 0 ? "" : "+"}${nf(ch, 1)}%)`, "Total downlink data over 48 hours. Each reading minus the previous one; a restart counts the new reading; a cell's first reading counts as 0."),
+    c("red", "Unplanned incidents", a.incidents_unplanned, `${nf(a.unplanned_down_cell_intervals)} cell-intervals down`, "2 or more down intervals in a row on a cell, not fully inside an approved maintenance window."),
+    c("blue", "Planned incidents", a.incidents_planned, "inside approved windows", "Incidents that sit fully inside the maintenance window of their site."),
+    c("amber", "Sleeping cells", S.sleeping.length, "available but silent", "Cells that say they are up but carried (almost) no traffic when they were busy at the same time yesterday."),
+    c("", "Average radio load (PRB)", nf(a.mean_prb_percent_all_readings, 2) + " %", "empty values ignored", "Mean PRB utilisation over all clean readings, after fixing the vendor that sends a 0 to 1 ratio."),
+    c("", "Clean readings", nf(a.readings_kept_after_dedupe), `${nf(a.duplicate_rows_dropped)} duplicates dropped`, "Rows left after keeping only the highest ingest_seq for each cell and 5-minute slot."));
+}
+
+/* ============ view (zoom) ============ */
+function setView(a, b) {
+  a = Math.max(0, Math.floor(a)); b = Math.min(NS, Math.ceil(b));
+  if (b - a < 24) { const mid = (a + b) / 2; a = Math.max(0, Math.round(mid - 12)); b = Math.min(NS, a + 24); a = Math.max(0, b - 24); }
+  S.view = [a, b]; renderViewDependent();
+}
+const resetView = () => setView(0, NS);
+function renderViewDependent() {
+  const full = S.view[0] === 0 && S.view[1] === NS;
+  $("#zoomchip").style.display = full ? "none" : "inline-flex";
+  $("#zoomtext").textContent = `Zoomed: ${whenLong(S.view[0])} → ${whenLong(S.view[1])} IST (${span((S.view[1] - S.view[0]) * 5)})`;
+  drawTimeline(); paintHeat(); drawGantt(); renderIncidents();
+}
+
+/* ============ timeline charts ============ */
+function netTip(i) {
+  const per = S.per, tot = per.D[i] + per.d[i] + per.P[i];
+  const inc = S.incidents.filter((x) => x.start <= i && i < x.end).map((x) => `${x.id} (${x.site_id})`);
+  return `<b>${whenLong(i)} IST</b><br>${sw("#1f7a8c")}Network traffic: <b>${nf(S.gb[i], 1)} GB</b><br>Cells down: <b>${tot}</b>` +
+    (tot ? `<br>${sw(COL.D)}${per.D[i]} in unplanned incidents<br>${sw(COL.P)}${per.P[i]} in planned work<br>${sw(COL.d)}${per.d[i]} single blips` : "") +
+    (inc.length ? `<br><span class="m">Active: ${esc(inc.join(", "))}</span>` : "") + `<br><span class="m">${i < DAY2 ? "Day 1" : "Day 2"} · UTC ${dateAt(i, false).toISOString().slice(11, 16)}</span>`;
+}
+function drawTimeline() {
+  if (!S.per) return;
+  const common = { n: NS, view: S.view, ticks: timeTicks, tip: netTip, onBrush: setView, vlines: [{ i: DAY2, label: "Day 2 starts" }] };
+  chart($("#ch-traffic"), { ...common, h: 170, label: "Network traffic over time", layers: [{ type: "area", data: S.gb, color: "#1f7a8c" }], yFmt: (v) => nf(v, v < 10 ? 1 : 0) });
+  chart($("#ch-down"), { ...common, h: 130, label: "Cells down over time", layers: [{ stack: [S.per.D, S.per.P, S.per.d], colors: [COL.D, COL.P, COL.d] }], yFmt: (v) => nf(v, 0), int: true });
+}
+function tlegend() {
+  $("#tlegend").innerHTML = `<span>${sw("#1f7a8c")}traffic</span><span>${sw(COL.D)}down: unplanned incident</span><span>${sw(COL.P)}down: planned work</span><span>${sw(COL.d)}down: single blip</span>`;
+}
+
+/* ============ heat map ============ */
+const LM = 56, RM = 14;
+function buildSleepMask() {
+  S.sleepMask = {};
+  for (const sl of S.sleeping) { const r = S.rowOf[sl.cell_id], m = S.sleepMask[r] || (S.sleepMask[r] = new Uint8Array(NS)); for (const run of sl.all_runs) for (let s = run.start; s < run.end; s++) m[s] = 1; }
+}
+function computePer() {
+  const D = new Array(NS).fill(0), P = new Array(NS).fill(0), d = new Array(NS).fill(0);
+  for (const row of S.heat.states) for (let s = 0; s < NS; s++) { const c = row[s]; if (c === "D") D[s]++; else if (c === "P") P[s]++; else if (c === "d") d[s]++; }
+  S.per = { D, P, d };
+}
+function applyRows() {
+  const q = S.q.trim().toLowerCase(), cells = S.heat.cells, out = [];
+  for (let r = 0; r < cells.length; r++) {
+    const c = cells[r];
+    if (S.vendor && c.vendor !== S.vendor) continue;
+    if (q && !(c.id.toLowerCase().includes(q) || c.site.toLowerCase().includes(q))) continue;
+    if (S.rowMode === "prob" && !(/[DPd]/.test(S.heat.states[r]) || S.sleepMask[r])) continue;
+    out.push(r);
+  }
+  S.R = out;
+  $("#rowcount").textContent = `Showing ${out.length} of ${cells.length} cells`;
+}
+function paintHeat() {
+  if (!S.heat) return;
+  applyRows();
+  const host = $("#hm"), cv = $("#map"), W = Math.max(320, $("#scroller").clientWidth), R = S.R, n = R.length;
+  const [a, b] = S.view, A = Math.floor(a), B = Math.ceil(b), cols = B - A;
+  const rowH = n <= 70 ? 18 : n <= 160 ? 6 : 3, H = Math.max(n * rowH, 60), dpr = window.devicePixelRatio || 1;
+  host.style.width = W + "px"; host.style.height = H + "px";
+  cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + "px"; cv.style.height = H + "px";
+  const ctx = cv.getContext("2d");
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  S.hm = { W, H, rowH, A, B, n };
+  if (!n) { drawAxis(); return; }
+  const off = document.createElement("canvas"); off.width = cols; off.height = n;
+  const octx = off.getContext("2d"), img = octx.createImageData(cols, n), hex = {};
+  const rgb = (h) => hex[h] || (hex[h] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
+  for (let k = 0; k < n; k++) {
+    const r = R[k], row = S.heat.states[r], sm = S.showSleep && S.sleepMask[r];
+    for (let s = A; s < B; s++) { const c = rgb(sm && sm[s] ? SLEEPC : COL[row[s]] || COL["."]), i = (k * cols + (s - A)) * 4; img.data[i] = c[0]; img.data[i + 1] = c[1]; img.data[i + 2] = c[2]; img.data[i + 3] = 255; }
+  }
+  octx.putImageData(img, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  const pw = W - LM - RM;
+  ctx.drawImage(off, 0, 0, cols, n, LM * dpr, 0, pw * dpr, H * dpr);
+  if (rowH >= 6) { ctx.fillStyle = "rgba(255,255,255,.55)"; for (let k = 1; k < n; k++) ctx.fillRect(LM * dpr, k * rowH * dpr - 0.5, pw * dpr, 1); }
+  if (rowH >= 12) { ctx.fillStyle = "#172230"; ctx.font = `${11 * dpr}px ui-monospace, Consolas, monospace`; ctx.textBaseline = "middle"; for (let k = 0; k < n; k++) ctx.fillText(S.heat.cells[R[k]].id, 4 * dpr, (k * rowH + rowH / 2) * dpr, (LM - 8) * dpr); }
+  if (DAY2 > A && DAY2 < B) { ctx.fillStyle = "rgba(23,34,48,.7)"; ctx.fillRect((LM + ((DAY2 - A) / cols) * pw) * dpr, 0, dpr, H * dpr); }
+  if (S.sel) {
+    const ks = S.sel.cells.map((c) => R.indexOf(S.rowOf[c])).filter((k) => k >= 0);
+    if (ks.length) {
+      const k0 = Math.min(...ks), k1 = Math.max(...ks), x0 = LM + ((S.sel.s0 - A) / cols) * pw, x1 = LM + ((S.sel.s1 - A) / cols) * pw;
+      ctx.strokeStyle = "#172230"; ctx.lineWidth = 2.5 * dpr; ctx.strokeRect((x0 - 3) * dpr, (k0 * rowH - 3) * dpr, (x1 - x0 + 6) * dpr, ((k1 - k0 + 1) * rowH + 6) * dpr);
+    }
+  }
+  drawAxis();
+}
+function drawAxis() {
+  const ax = $("#hmaxis"), W = Math.max(320, $("#scroller").clientWidth), [a, b] = S.view; ax.setAttribute("viewBox", `0 0 ${W} 26`); ax.replaceChildren();
+  const pw = W - LM - RM;
+  for (const t of timeTicks(a, b)) { const x = LM + ((t.i - a) / (b - a)) * pw; ax.append(sv("line", { x1: x, x2: x, y1: 0, y2: 5, stroke: "#8996a5" }), sv("text", { x, y: 19, "text-anchor": "middle", "font-size": 11.5, fill: t.strong ? "#172230" : "#5b6776", "font-weight": t.strong ? 650 : 400 }, t.label)); }
+}
+function hmPos(ev) {
+  const g = S.hm; if (!g || !g.n) return null;
+  const r0 = $("#hm").getBoundingClientRect(), x = ev.clientX - r0.left, y = ev.clientY - r0.top, pw = g.W - LM - RM;
+  if (x < LM || x > g.W - RM || y < 0 || y >= g.H) return null;
+  return { k: Math.min(g.n - 1, Math.floor(y / g.rowH)), s: Math.min(g.B - 1, g.A + Math.floor(((x - LM) / pw) * (g.B - g.A))), x, y };
+}
+function incidentAt(cell, s) { return S.incidents.find((i) => i.start <= s && s < i.end && i.cells.includes(cell)); }
+function hmHover(ev) {
+  const p = hmPos(ev), hr = $("#hlr"), hc = $("#hlc");
+  if (!p) { hr.style.display = hc.style.display = "none"; hideTip(); return; }
+  const g = S.hm, r = S.R[p.k], c = S.heat.cells[r], ch = S.heat.states[r][p.s], asleep = S.sleepMask[r] && S.sleepMask[r][p.s], pw = g.W - LM - RM, cw = pw / (g.B - g.A);
+  hr.style.display = "block"; hr.style.top = p.k * g.rowH + "px"; hr.style.height = g.rowH + "px"; hr.style.left = LM + "px";
+  hc.style.display = "block"; hc.style.left = LM + (p.s - g.A) * cw + "px"; hc.style.width = Math.max(1, cw) + "px";
+  const inc = (ch === "D" || ch === "P") ? incidentAt(c.id, p.s) : null, key = asleep ? SLEEPC : COL[ch];
+  showTip(ev, `<b>${esc(c.id)}</b> <span class="m">· site ${esc(c.site)} · ${esc(c.vendor)} ${c.band_mhz} MHz · cluster ${esc(c.cluster)}</span><br>${whenLong(p.s)} IST` +
+    `<br>${sw(key)}<b>${asleep ? "Sleeping suspect: up, but silent" : STATE_NAME[ch]}</b>` +
+    (inc ? `<br>${esc(inc.id)} · ${span(inc.duration_min)} · ${inc.planned ? "planned " + esc(inc.ticket) : "unplanned"}` : "") + `<br><span class="m">Click to open this cell</span>`);
+}
+function heatLegend() {
+  const items = [[COL["."], "available"], [COL.D, "unplanned incident"], [COL.P, "planned work"], [COL.d, "single down interval"], [COL.M, "no row (not an outage)"], [COL.X, "decommissioned"]];
+  const box = el("input", { type: "checkbox", checked: "", onchange: (e) => { S.showSleep = e.target.checked; paintHeat(); } });
+  $("#legend").replaceChildren(...items.map(([c, t]) => el("span", {}, el("i", { style: `background:${c}` }), t)), el("label", {}, box, el("i", { style: `background:${SLEEPC}` }), "sleeping suspects"));
+}
+function focusBox(cells, s0, s1) {
+  S.sel = { cells, s0, s1 };
+  S.rowMode = "prob"; syncRowButtons();
+  if (cells.some((c) => !S.R.includes(S.rowOf[c]))) { S.rowMode = "all"; S.q = ""; S.vendor = ""; $("#q").value = ""; $("#vend").value = ""; syncRowButtons(); }
+  const pad = Math.max(24, (s1 - s0));
+  setView(s0 - pad, s1 + pad);
+  const g = S.hm, k = Math.min(...cells.map((c) => S.R.indexOf(S.rowOf[c])).filter((x) => x >= 0));
+  if (isFinite(k)) { const sc = $("#scroller"); sc.scrollTop = Math.max(0, k * g.rowH - sc.clientHeight / 2); }
+  $("#mapsec").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+function syncRowButtons() { $("#rf-all").setAttribute("aria-pressed", String(S.rowMode === "all")); $("#rf-prob").setAttribute("aria-pressed", String(S.rowMode === "prob")); }
+function wireHeat() {
+  const cv = $("#map"), box = $("#hsel"); let d0 = null;
+  cv.addEventListener("pointermove", (ev) => {
+    if (d0 != null) { const r0 = $("#hm").getBoundingClientRect(), x = Math.max(LM, Math.min(S.hm.W - RM, ev.clientX - r0.left)); box.style.display = "block"; box.style.left = Math.min(d0, x) + "px"; box.style.width = Math.abs(x - d0) + "px"; return; }
+    hmHover(ev);
+  });
+  cv.addEventListener("pointerleave", () => { if (d0 == null) { $("#hlr").style.display = $("#hlc").style.display = "none"; hideTip(); } });
+  cv.addEventListener("pointerdown", (ev) => { const r0 = $("#hm").getBoundingClientRect(); d0 = Math.max(LM, Math.min(S.hm.W - RM, ev.clientX - r0.left)); cv.setPointerCapture(ev.pointerId); });
+  cv.addEventListener("pointerup", (ev) => {
+    if (d0 == null) return;
+    const g = S.hm, r0 = $("#hm").getBoundingClientRect(), x = Math.max(LM, Math.min(g.W - RM, ev.clientX - r0.left)), pw = g.W - LM - RM, from = d0; d0 = null; box.style.display = "none";
+    if (Math.abs(x - from) > 8) { const [a, b] = S.view, sa = a + ((Math.min(x, from) - LM) / pw) * (b - a), sb = a + ((Math.max(x, from) - LM) / pw) * (b - a); hideTip(); setView(sa, sb); }
+    else { const p = hmPos(ev); if (p) showCell(S.heat.cells[S.R[p.k]].id); }
+  });
+  $("#q").addEventListener("input", (e) => { S.q = e.target.value; paintHeat(); });
+  $("#vend").addEventListener("change", (e) => { S.vendor = e.target.value; paintHeat(); });
+  $("#rf-all").addEventListener("click", () => { S.rowMode = "all"; syncRowButtons(); paintHeat(); });
+  $("#rf-prob").addEventListener("click", () => { S.rowMode = "prob"; syncRowButtons(); paintHeat(); });
+}
+
+/* ============ single cell panel ============ */
+async function showCell(id) {
+  const d = await getJSON("/api/cell/" + encodeURIComponent(id)), meta = S.heat.cells[S.rowOf[id]], box = $("#cellpanel");
+  box.style.display = "block";
+  const mb = d.vol.map((v) => (v == null ? null : v / 1e6)), total = d.vol.reduce((x, y) => x + (y || 0), 0);
+  const down = d.avail.filter((x) => x === 0).length, miss = d.avail.filter((x) => x == null).length;
+  const bands = []; let st = null;
+  d.avail.forEach((v, i) => { if (v === 0 && st == null) st = i; if ((v !== 0 || i === d.avail.length - 1) && st != null) { bands.push({ a: st, b: v === 0 ? i + 1 : i, color: COL.D, opacity: 0.3 }); st = null; } });
+  const host = el("div", { class: "chart" });
+  box.replaceChildren(el("div", { class: "top" }, el("div", {}, el("b", { class: "mono" }, id), ` · site ${meta.site} · ${meta.vendor} ${meta.band_mhz} MHz · cluster ${meta.cluster}`),
+    el("button", { type: "button", onclick: () => { box.style.display = "none"; S.cellOpen = null; } }, "Close")),
+    el("p", { class: "lede", style: "margin:4px 0 6px" }, `${nf(total / 1e9, 2)} GB carried in 48 h · ${down} intervals down (red bands) · ${miss} intervals with no row. Hover the chart for traffic, users, PRB and availability.`), host);
+  S.cellOpen = { id, d, mb, bands };
+  drawCellChart();
+  box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+function drawCellChart() {
+  if (!S.cellOpen) return; const { d, mb, bands } = S.cellOpen, host = $("#cellpanel .chart");
+  chart(host, { n: d.vol.length, view: S.view, h: 170, ticks: timeTicks, bands, vlines: [{ i: DAY2, label: "Day 2 starts" }], label: "Traffic of the cell", yFmt: (v) => nf(v, 0) + " MB",
+    layers: [{ type: "area", data: mb, color: "#1f7a8c" }], onBrush: setView, ml: 66,
+    tip: (i) => `<b>${whenLong(i)} IST</b><br>${d.avail[i] == null ? "<span class='m'>No row received (not an outage)</span>" : (d.avail[i] === 0 ? `${sw(COL.D)}<b>Down</b> (0 s available)` : `Available ${d.avail[i]} s of 300`)}` +
+      `<br>Traffic: <b>${mb[i] == null ? "–" : nf(mb[i], 1) + " MB"}</b><br>Users: <b>${d.rrc && d.rrc[i] != null ? nf(d.rrc[i], 0) : "–"}</b> · PRB: <b>${d.prb && d.prb[i] != null ? nf(d.prb[i], 1) + " %" : "–"}</b>` });
+}
+
+/* ============ incidents ============ */
+function visibleIncidents() {
+  const [a, b] = S.view;
+  return S.incidents.filter((i) => i.end > a && i.start < b && (S.filter === "all" || (S.filter === "un") === !i.planned));
+}
+function drawGantt() {
+  const host = $("#ch-gantt"); host.replaceChildren();
+  const rows = visibleIncidents().slice().sort((x, y) => x.start - y.start || x.site_id.localeCompare(y.site_id));
+  if (!rows.length) { host.append(el("div", { class: "empty" }, "No incidents in this view.")); return; }
+  const W = Math.max(480, host.clientWidth), ml = 150, rh = 22, H = rows.length * rh + 30, [a, b] = S.view, pw = W - ml - 14, X = (i) => ml + ((i - a) / (b - a)) * pw;
+  const svg = sv("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Incident timeline" });
+  for (const t of timeTicks(a, b)) { const x = X(t.i); svg.append(sv("line", { x1: x, x2: x, y1: 0, y2: H - 24, stroke: t.strong ? "#b4bdc8" : "#eef1f4" }), sv("text", { x, y: H - 8, "text-anchor": "middle", "font-size": 11.5, fill: "#5b6776" }, t.label)); }
+  if (DAY2 > a && DAY2 < b) svg.append(sv("line", { x1: X(DAY2), x2: X(DAY2), y1: 0, y2: H - 24, stroke: "#172230", "stroke-dasharray": "4 3", opacity: 0.6 }));
+  rows.forEach((i, k) => {
+    const y = k * rh, g = sv("g", { style: "cursor:pointer", tabindex: 0 });
+    if (S.selInc === i.id) g.append(sv("rect", { x: 0, y, width: W, height: rh, fill: "#e3edfc" }));
+    for (const w of S.windows.filter((w) => w.site === i.site_id)) { const x1 = X(Math.max(a, w.a)), x2 = X(Math.min(b, w.b)); if (x2 > x1) g.append(sv("rect", { x: x1, y: y + 3, width: x2 - x1, height: rh - 6, fill: "#cfe0f8", stroke: "#8fb2e6", "stroke-dasharray": "3 2", rx: 3 })); }
+    g.append(sv("text", { x: 4, y: y + 15, "font-size": 12, fill: "#172230" }, `${i.id} · ${i.site_id}`));
+    const x1 = X(Math.max(a, i.start)), x2 = X(Math.min(b, i.end));
+    g.append(sv("rect", { x: x1, y: y + 5, width: Math.max(4, x2 - x1), height: rh - 10, rx: 3, fill: i.planned ? COL.P : COL.D }));
+    const hit = sv("rect", { x: 0, y, width: W, height: rh, fill: "transparent" }); hit.setAttribute("data-live", "1"); g.append(hit);
+    hit.addEventListener("pointermove", (ev) => showTip(ev, incTip(i))); hit.addEventListener("pointerleave", hideTip);
+    g.addEventListener("click", () => pick(i)); g.addEventListener("keydown", (e) => { if (e.key === "Enter") pick(i); });
+    svg.append(g);
+  });
+  host.append(svg);
+}
+function incTip(i) {
+  return `<b>${esc(i.id)} · site ${esc(i.site_id)}</b> <span class="m">· cluster ${esc(i.cluster)}</span><br>${sw(i.planned ? COL.P : COL.D)}<b>${i.planned ? "Planned " + esc(i.ticket) : "Unplanned"}</b>` +
+    (i.partly_in_window ? ` <span class="m">(partly inside ${esc(i.partly_in_window)})</span>` : "") +
+    `<br>${when(i.start)} → ${when(i.end)} IST · <b>${span(i.duration_min)}</b><br>${i.cells.length} cell${i.cells.length > 1 ? "s" : ""}: ${esc(i.cells.join(", "))}<br><span class="m">Click to locate on the map</span>`;
+}
+function renderIncidents() {
+  const all = S.incidents, un = all.filter((i) => !i.planned).length, bar = $("#incfilter"); bar.replaceChildren();
+  [["all", `All (${all.length})`], ["un", `Unplanned (${un})`], ["pl", `Planned (${all.length - un})`]].forEach(([k, t]) =>
+    bar.append(el("button", { type: "button", "aria-pressed": String(S.filter === k), onclick: () => { S.filter = k; renderIncidents(); drawGantt(); } }, t)));
+  bar.append(el("span", { class: "note" }, "Showing incidents in the time range selected above."));
+  let rows = visibleIncidents();
+  const { key, dir } = S.sort, maxd = Math.max(1, ...all.map((i) => i.duration_min));
+  rows = rows.slice().sort((a, b) => { const x = key === "cells" ? a.cells.length : a[key], y = key === "cells" ? b.cells.length : b[key]; return (x > y ? 1 : x < y ? -1 : a.start - b.start) * dir; });
+  const th = (k, t, cls) => el("th", { class: cls || "", scope: "col" }, el("button", { type: "button", onclick: () => { S.sort = { key: k, dir: S.sort.key === k ? -S.sort.dir : 1 }; renderIncidents(); } }, t + (S.sort.key === k ? (S.sort.dir > 0 ? " ↑" : " ↓") : "")));
+  $("#inctable").replaceChildren(
+    el("thead", {}, el("tr", {}, th("id", "ID"), th("site_id", "Site"), th("cluster", "Cluster"), th("cells", "Cells", "num"), th("start", "Started (IST)"), th("end", "Ended (IST)"), th("duration_min", "Length"), th("planned", "Status"))),
+    el("tbody", {}, rows.length ? rows.map((i) => el("tr", { class: "clickable", tabindex: "0", "aria-selected": String(S.selInc === i.id), "data-tip": `${i.cells.join(", ")}`, onclick: () => pick(i), onkeydown: (e) => { if (e.key === "Enter") pick(i); } },
+      el("td", { class: "mono" }, i.id), el("td", { class: "mono" }, i.site_id), el("td", {}, i.cluster), el("td", { class: "num" }, i.cells.length), el("td", {}, whenLong(i.start)), el("td", {}, whenLong(i.end)),
+      el("td", {}, el("span", { class: "durbar", style: `width:${Math.max(3, (i.duration_min / maxd) * 80)}px;background:${i.planned ? COL.P : COL.D}` }), span(i.duration_min)),
+      el("td", {}, i.planned ? el("span", { class: "tag pl" }, "Planned " + i.ticket) : [el("span", { class: "tag un" }, "Unplanned"), i.partly_in_window ? el("span", { class: "note" }, " partly inside " + i.partly_in_window) : null])))
+      : el("tr", {}, el("td", { colspan: 8, class: "empty" }, "No incidents in this view."))));
+}
+function pick(i) { S.selInc = i.id; focusBox(i.cells, i.start, i.end); }
+
+/* ============ sleeping cells ============ */
+function renderSleeping() {
+  const rows = S.sleeping;
+  $("#sleeplede").textContent = rows.length
+    ? "These cells say they are available but carried almost nothing for at least 30 minutes, at a time when the same cell was busy 24 hours earlier. A cell that is quiet at the same hour every day is not flagged. In each chart, the grey line is day 1, the amber line is day 2, and the shaded band is the silent window."
+    : "No cell matched the sleeping-cell rule.";
+  const cards = rows.map((s) => {
+    const e = s.evidence, host = el("div", { class: "chart" });
+    const d1 = s.series_mb.slice(0, DAY2), d2 = s.series_mb.slice(DAY2, DAY2 * 2);
+    setTimeout(() => sleepChart(host, s, d1, d2));
+    host._redraw = () => sleepChart(host, s, d1, d2);
+    return el("article", { class: "card sleepcard" },
+      el("header", {}, el("div", {}, el("b", { class: "mono", style: "font-size:17px" }, s.cell_id), el("span", { class: "note" }, ` site ${s.site_id} · ${s.vendor} ${s.band_mhz} MHz`)), el("span", { class: "tag sl" }, "sleeping " + span(s.minutes))),
+      el("p", {}, `Reported as available (${nf(e.avail_sec_day2_mean, 0)} s of every 300) from ${whenLong(s.start)} to ${whenLong(s.end)} IST, but carried `, el("b", {}, nf(e.day2_mb_per_5min, 0) + " MB"), ` per 5 min. The day before, in the same window, it carried `, el("b", {}, nf(e.day1_mb_per_5min_same_window, 0) + " MB"), "."),
+      host,
+      el("div", { class: "stats" },
+        el("div", { class: "stat" }, "Traffic per 5 min", el("b", {}, `${nf(e.day1_mb_per_5min_same_window, 0)} → `, el("span", { class: "z" }, nf(e.day2_mb_per_5min, 0) + " MB"))),
+        el("div", { class: "stat" }, "Users connected", el("b", {}, `${nf(e.users_day1_mean, 0)} → `, el("span", { class: "z" }, nf(e.users_day2_mean, 0)))),
+        el("div", { class: "stat" }, "Radio load (PRB)", el("b", {}, `${nf(e.prb_day1_mean, 1)}% → `, el("span", { class: "z" }, nf(e.prb_day2_mean, 1) + "%"))),
+        el("div", { class: "stat" }, "Rows seen in window", el("b", {}, `${s.intervals_observed} of ${s.intervals}`))),
+      el("div", { class: "bar", style: "margin:10px 0 0" }, el("button", { type: "button", onclick: () => focusBox([s.cell_id], s.start, s.end) }, "Locate on the map"), el("span", { class: "note" }, "Day 1 → day 2, same window")));
+  });
+  $("#sleepcards").replaceChildren(...cards);
+}
+function sleepChart(host, s, d1, d2) {
+  if (!host.isConnected) return;
+  const tod = (i) => { const m = (i * 5 + 330) % 1440; return `${p2(Math.floor(m / 60))}:${p2(m % 60)}`; };
+  const ticks = () => { const t = []; for (let i = 0; i < 288; i++) if ((i * 5 + 330) % 180 === 0) t.push({ i, label: tod(i), strong: tod(i) === "00:00" }); return t; };
+  const w0 = s.start - DAY2, w1 = s.end - DAY2;
+  chart(host, { n: 288, h: 160, ml: 56, ticks, label: "Day 1 against day 2 for " + s.cell_id, yFmt: (v) => nf(v, 0) + " MB",
+    bands: [{ a: w0, b: w1, color: SLEEPC, opacity: 0.22 }],
+    layers: [{ type: "line", data: d1, color: "#7b8896", width: 1.6 }, { type: "area", data: d2, color: SLEEPC, width: 2.2 }],
+    tip: (i) => `<b>${s.cell_id} · ${tod(i)} IST</b> <span class="m">(same time of day)</span><br>${sw("#7b8896")}Day 1: <b>${nf(d1[i], 0)} MB</b><br>${sw(SLEEPC)}Day 2: <b>${nf(d2[i], 0)} MB</b>` +
+      (i >= w0 && i < w1 ? `<br><span class="m">Inside the silent window: the cell says it is up</span>` : "") });
+}
+
+/* ============ checks ============ */
+function notes(sum) {
+  const dc = sum.dictionary_check;
+  $("#dictnote").replaceChildren(el("b", {}, "One dictionary line is wrong (PRB). "), `The dictionary says: ${dc._dictionary_says}. The data says: `,
+    Object.keys(dc).filter((k) => !k.startsWith("_")).map((v) => `${v} readings run ${dc[v].raw_min} to ${dc[v].raw_max} (${dc[v].looks_like})`).join("; "),
+    ". Vendors whose readings stay at or below 1 are multiplied by 100 before averaging.");
+  $("#matable").replaceChildren(el("thead", {}, el("tr", {}, ["Ticket", "Site", "Window (IST)", "Work seen?"].map((x) => el("th", { scope: "col" }, x)))),
+    el("tbody", {}, sum.maintenance_check.map((w) => el("tr", {}, el("td", { class: "mono" }, w.ticket), el("td", { class: "mono" }, w.site_id), el("td", {}, `${w.start_ist} – ${w.end_ist.slice(11)}`),
+      el("td", {}, w.work_seen ? el("span", { class: "tag pl" }, `yes · ${w.down_cell_intervals_inside} down intervals`) : el("span", { class: "tag un" }, "no down intervals: approved but not done"))))));
+  const a = sum.answers, kv = $("#answers"); kv.replaceChildren();
+  const add = (k, v) => kv.append(el("dt", {}, k), el("dd", {}, v));
+  add("Rows in file", nf(a.rows_in_file)); add("Duplicate rows dropped", nf(a.duplicate_rows_dropped)); add("Readings kept", nf(a.readings_kept_after_dedupe)); add("Missing intervals", nf(a.missing_intervals_excluding_decommissioned));
+  add("Counter restarts", a.counter_restarts); add("Total traffic", nf(a.total_traffic_gb, 3) + " GB");
+  Object.entries(a.traffic_gb_by_vendor).forEach(([v, g]) => add("Traffic, " + v, nf(g, 3) + " GB"));
+  add("Down cell-intervals", a.down_cell_intervals); add("Single down intervals (no incident)", a.isolated_down_intervals_not_incidents);
+  add("Incidents (unplanned / planned)", `${a.incidents_total} (${a.incidents_unplanned} / ${a.incidents_planned})`);
+  if (a.longest_unplanned_incident) add("Longest unplanned", `${a.longest_unplanned_incident.site_id}, ${a.longest_unplanned_incident.minutes} min`);
+  add("Mean PRB, all readings", nf(a.mean_prb_percent_all_readings, 2) + " %"); add("Sleeping cells", a.sleeping_cells);
+  add("Busiest interval", `${a.peak_interval.start_ist} IST, ${nf(a.peak_interval.gb, 1)} GB`);
+  $("#foot").textContent = `Read ${nf(sum.ingest.rows_seen)} rows with ${sum.ingest.workers} worker(s) in ${sum.ingest.seconds} s (${nf(sum.ingest.rows_per_sec)} rows/s).`;
+}
+
+/* ============ start ============ */
+function redrawAll() { drawTimeline(); paintHeat(); drawGantt(); drawCellChart(); document.querySelectorAll(".sleepcard .chart").forEach((h) => h._redraw && h._redraw()); }
+(async function main() {
+  try {
+    const [sum, inc, sl, heat] = await Promise.all([getJSON("/api/summary"), getJSON("/api/incidents"), getJSON("/api/sleeping"), getJSON("/api/heatmap")]);
+    FEED_MS = Date.parse(sum.feed.start_utc); NS = sum.feed.n_slots; DAY2 = sum.feed.day2_start_slot;
+    S.view = [0, NS]; S.heat = heat; S.incidents = inc.incidents; S.sleeping = sl.sleeping; S.gb = sum.traffic_gb_per_slot;
+    heat.cells.forEach((c, i) => (S.rowOf[c.id] = i));
+    const toSlot = (s) => (Date.parse(s.replace(" ", "T") + "Z") - IST - FEED_MS) / 300000;
+    S.windows = sum.maintenance_check.map((w) => ({ site: w.site_id, ticket: w.ticket, a: toSlot(w.start_ist), b: toSlot(w.end_ist) }));
+    $("#feedline").textContent = `Feed ${when(0, false)} UTC to ${when(NS, false)} UTC · ${heat.cells.length} cells · reference ${sum.handover_ref}`;
+    const vs = [...new Set(heat.cells.map((c) => c.vendor))].sort(); $("#vend").append(...vs.map((v) => el("option", { value: v }, v)));
+    buildSleepMask(); computePer();
+    story(sum); kpis(sum.answers); tlegend(); heatLegend(); wireHeat(); notes(sum); renderSleeping();
+    $("#zoomreset").addEventListener("click", resetView);
+    renderViewDependent();
+    let t; addEventListener("resize", () => { clearTimeout(t); t = setTimeout(redrawAll, 150); });
+  } catch (e) {
+    const box = $("#err"); box.style.display = "block";
+    box.textContent = "Could not load the report: " + e.message + ". Run `python -m noc build` first, then reload.";
+    console.error(e);
+  }
+})();
+</script>
+</body>
+</html>
