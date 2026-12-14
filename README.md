@@ -16,7 +16,10 @@ python -m noc run --workers 4          # then open http://127.0.0.1:8000/
 python -m noc build --workers 4        # writes out/results.json and prints every number
 python -m noc serve --port 8000
 
+<<<<<<< HEAD
 python -m noc update --late data/kpi_late.csv   # apply late rows to the saved tables (original file NOT re-read)
+=======
+>>>>>>> c80d178a225d27429b1db0e15ca69f30575e12bc
 python -m noc bench                    # rows/sec with 1, 2 and 4 workers  (writes out/bench.md)
 python -m unittest discover -s tests   # rule tests on tiny synthetic feeds
 python tools/crosscheck_pandas.py      # optional: independent pandas re-computation (needs pandas)
@@ -30,7 +33,11 @@ The data files are not committed (`.gitignore`).
 |---|---|---|
 | Stream | `noc/pipeline.py` | Main process reads the CSV **one line at a time**, looks only at the `cell_id` field, and sends batches of raw lines to the worker that owns that cell (`crc32(cell_id) % workers`). Queues are bounded, so a slow worker slows the reader instead of filling memory. |
 | Clean | worker | Keeps the row with the **highest `ingest_seq`** per (cell, interval) (R1). Late rows are fine because rows are placed by their timestamp, not by arrival (R2). Then walks each cell **in time order** and computes traffic (R3): first reading = 0, lower than previous = restart so volume = reading, otherwise the difference to the previous reading that exists (also across gaps). |
+<<<<<<< HEAD
 | Detect | `noc/detect.py` | Down = `avail_sec == 0` only (R4). Incident = `MIN_INCIDENT_RUN` (now 3, see the change request below) or more consecutive down intervals on a cell; a missing row ends a run (R5). Runs on the same site that overlap in time become one incident. Planned = whole incident inside a maintenance window of that site, windows converted IST to UTC (R6). PRB averaged over non-empty readings (R7). |
+=======
+| Detect | `noc/detect.py` | Down = `avail_sec == 0` only (R4). Incident = 2+ consecutive down intervals on a cell; a missing row ends a run (R5). Runs on the same site that overlap in time become one incident. Planned = whole incident inside a maintenance window of that site, windows converted IST to UTC (R6). PRB averaged over non-empty readings (R7). |
+>>>>>>> c80d178a225d27429b1db0e15ca69f30575e12bc
 | Serve | `noc/server.py` | JSON API + one static page. Every JSON document (including errors) has top-level `"handover_ref": "NOC-8493"`. |
 
 Memory: workers keep a 576-slot table per cell (about 276k small tuples in total), not the file.
@@ -69,6 +76,7 @@ A normal `python -m noc run --workers 4` read the whole feed in about 0.57 s (ab
 
 Note: "1 worker" still has the reader process plus one worker process. The reader only splits each line once to find the cell, and the parsing is done in the workers. The speed-up is below 4x because the reader process is still one process and the results have to be merged at the end.
 
+<<<<<<< HEAD
 ## Change request: late rows and the 3-interval rule
 
 1. **Late rows** (`kpi_late.csv`, 99 rows, all more than 2 h late): `python -m noc build` saves the cleaned per-cell tables (`out/state.pkl`). `python -m noc update --late data/kpi_late.csv` streams only the late file through the same workers into those tables, so the 278k-row original is not read again (about 0.5 s instead of re-reading everything). R1 still decides each duplicate: the highest `ingest_seq` wins, so a late row replaces a reading only if it has a higher sequence number, and a lower one is ignored. 24 late rows replaced existing readings and 75 filled gaps.
@@ -77,6 +85,8 @@ Note: "1 worker" still has the reader process plus one worker process. The reade
 
 Result after the change: total traffic 67,520.248 GB and 22 unplanned incidents (30 incidents in total, 8 planned).
 
+=======
+>>>>>>> c80d178a225d27429b1db0e15ca69f30575e12bc
 ## How a change is handled
 
 Rules and numbers are kept apart so a change does not mean starting again:
@@ -95,7 +105,11 @@ Rules and numbers are kept apart so a change does not mean starting again:
 ## Judgement calls (worth knowing)
 
 - "Overlap" for incidents on one site means the time ranges intersect; incidents that only touch end-to-start stay separate (`MERGE_TOUCHING` in `config.py`; on this dataset the answer is the same either way).
+<<<<<<< HEAD
 - A single missing row between two down intervals splits them (R4: missing is not down). No such pattern occurs in this dataset, before or after the late rows.
+=======
+- A single missing row between two down intervals splits them (R4: missing is not down). No such pattern occurs in this dataset.
+>>>>>>> c80d178a225d27429b1db0e15ca69f30575e12bc
 - An incident that starts inside a window but ends after it is **unplanned** (R6 says fully inside); the console notes which ticket it partly overlaps.
 - Two approved windows show no down intervals at all (the work did not happen); the console lists this.
 

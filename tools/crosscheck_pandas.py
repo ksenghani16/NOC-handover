@@ -1,5 +1,9 @@
 """Independent re-computation with pandas (different code path) to verify the pipeline's numbers.
+<<<<<<< HEAD
 Usage: python tools/crosscheck_pandas.py [data_dir] [out/results.json] [late_file]"""
+=======
+Usage: python tools/crosscheck_pandas.py [data_dir] [out/results.json]"""
+>>>>>>> c80d178a225d27429b1db0e15ca69f30575e12bc
 import json
 import sys
 
@@ -10,12 +14,16 @@ data = sys.argv[1] if len(sys.argv) > 1 else "data"
 res = json.load(open(sys.argv[2] if len(sys.argv) > 2 else "out/results.json"))
 A = res["answers"]
 
+<<<<<<< HEAD
 sys.path.insert(0, ".")
 from noc import config as C                      # the same rule value the pipeline used
 
 k = pd.read_csv(f"{data}/kpi_5min.csv")
 if len(sys.argv) > 3:                            # optional: late rows file, e.g. data/kpi_late.csv
     k = pd.concat([k, pd.read_csv(sys.argv[3])], ignore_index=True)
+=======
+k = pd.read_csv(f"{data}/kpi_5min.csv")
+>>>>>>> c80d178a225d27429b1db0e15ca69f30575e12bc
 cells = pd.read_csv(f"{data}/cells.csv")
 mw = pd.read_csv(f"{data}/maintenance.csv")
 t0 = pd.Timestamp("2026-12-07T00:00:00Z")
@@ -45,7 +53,11 @@ for cid, g in d[d.avail_sec == 0].groupby("cell_id"):
     s = g.slot.values
     br = np.where(np.diff(s) != 1)[0] + 1
     for part in np.split(s, br):
+<<<<<<< HEAD
         if len(part) >= C.MIN_INCIDENT_RUN:
+=======
+        if len(part) >= 2:
+>>>>>>> c80d178a225d27429b1db0e15ca69f30575e12bc
             runs.append((cid.rsplit("-", 1)[0], int(part[0]), int(part[-1]) + 1))
 # merge per site (overlap = strictly intersecting)
 runs.sort()

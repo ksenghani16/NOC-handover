@@ -123,7 +123,10 @@
   footer { margin-top: 40px; color: var(--muted); font-size: 13px; }
   #err { display: none; background: #fbe3e0; border-left: 5px solid var(--down); padding: 12px 16px; border-radius: 8px; margin-top: 16px; }
   .help { display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: #dfe6ee; color: #44505e; font-size: 11px; font-weight: 700; cursor: help; margin-left: 6px; vertical-align: 1px; }
+<<<<<<< HEAD
   
+=======
+>>>>>>> c80d178a225d27429b1db0e15ca69f30575e12bc
 </style>
 </head>
 <body>
@@ -191,7 +194,11 @@
 
   <section id="incsec">
     <h2>Incidents</h2>
+<<<<<<< HEAD
     <p class="lede">An incident is a cell that was down for <span id="minrun">2</span> or more 5-minute intervals in a row (so at least <span id="minmin">10</span> minutes). Overlapping incidents on the same site count once. <b>Planned</b> means the whole incident sits inside an approved maintenance window for that site (shown as a pale blue band).</p>
+=======
+    <p class="lede">An incident is a cell that was down for 2 or more 5-minute intervals in a row (so at least 10 minutes). Overlapping incidents on the same site count once. <b>Planned</b> means the whole incident sits inside an approved maintenance window for that site (shown as a pale blue band).</p>
+>>>>>>> c80d178a225d27429b1db0e15ca69f30575e12bc
     <div class="card">
       <div class="bar" id="incfilter" role="group" aria-label="Filter incidents"></div>
       <div class="chart" id="ch-gantt"></div>
@@ -216,7 +223,11 @@
         <div class="tablewrap"><table id="matable"></table></div>
       </div>
       <div>
+<<<<<<< HEAD
         <h3>Numbers  after the change rule applied</h3>
+=======
+        <h3>Numbers for the answers page</h3>
+>>>>>>> c80d178a225d27429b1db0e15ca69f30575e12bc
         <div class="card"><dl class="kv" id="answers"></dl></div>
       </div>
     </div>
@@ -253,7 +264,11 @@ const sw = (c) => `<i style="background:${c}"></i>`;
 
 const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"], DOW = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 const IST = 19800000, p2 = (n) => String(n).padStart(2, "0");
+<<<<<<< HEAD
 let FEED_MS = 0, NS = 576, DAY2 = 288, MINRUN = 2;
+=======
+let FEED_MS = 0, NS = 576, DAY2 = 288;
+>>>>>>> c80d178a225d27429b1db0e15ca69f30575e12bc
 const dateAt = (slot, ist = true) => new Date(FEED_MS + slot * 300000 + (ist ? IST : 0));
 function when(slot, ist = true) { const d = dateAt(slot, ist); return `${p2(d.getUTCDate())} ${MON[d.getUTCMonth()]} ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`; }
 function whenLong(slot) { const d = dateAt(slot); return `${DOW[d.getUTCDay()]} ${p2(d.getUTCDate())} ${MON[d.getUTCMonth()]}, ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`; }
@@ -372,7 +387,11 @@ function chart(host, o) {
 /* ============ headline: story + KPI cards ============ */
 function story(sum) {
   const a = sum.answers, items = [], L = a.longest_unplanned_incident;
+<<<<<<< HEAD
   items.push(["bad", el("span", {}, el("b", {}, `${a.incidents_unplanned} unplanned outages`), ` hit the network (a cell down for ${MINRUN * 5} minutes or more, outside any approved work).`,
+=======
+  items.push(["bad", el("span", {}, el("b", {}, `${a.incidents_unplanned} unplanned outages`), ` hit the network (a cell down for 10 minutes or more, outside any approved work).`,
+>>>>>>> c80d178a225d27429b1db0e15ca69f30575e12bc
     L ? ` The longest was at site ${L.site_id}: ${span(L.minutes)}, starting ${L.start_ist.slice(5)} IST.` : "")]);
   items.push(["info", el("span", {}, el("b", {}, `${a.incidents_planned} more outages were planned`), " maintenance, fully inside an approved window.")]);
   const nodo = sum.maintenance_check.filter((w) => !w.work_seen);
@@ -380,7 +399,11 @@ function story(sum) {
   if (S.sleeping.length) items.push(["warn", el("span", {}, el("b", {}, `${S.sleeping.length} cell${S.sleeping.length > 1 ? "s" : ""} are “on” but silent`), `: ${S.sleeping.map((s) => s.cell_id).join(", ")}. They report as available but carry no traffic at a time they were busy the day before.`)]);
   const ch = a.day1_traffic_gb ? ((a.day2_traffic_gb - a.day1_traffic_gb) / a.day1_traffic_gb) * 100 : 0;
   items.push(["info", el("span", {}, `The network carried `, el("b", {}, nf(a.total_traffic_gb, 0) + " GB"), ` in 48 hours. Day 2 was ${nf(Math.abs(ch), 1)}% ${ch < 0 ? "lower" : "higher"} than day 1.`)]);
+<<<<<<< HEAD
   items.push(["info", el("span", {}, `${nf(a.isolated_down_intervals_not_incidents)} single down intervals were ignored (an incident needs ${MINRUN} in a row), and ${nf(a.missing_intervals_excluding_decommissioned)} missing rows were not counted as outages.`)]);
+=======
+  items.push(["info", el("span", {}, `${nf(a.isolated_down_intervals_not_incidents)} single down intervals were ignored (an incident needs 2 in a row), and ${nf(a.missing_intervals_excluding_decommissioned)} missing rows were not counted as outages.`)]);
+>>>>>>> c80d178a225d27429b1db0e15ca69f30575e12bc
   const mark = { bad: "!", warn: "?", info: "i" };
   $("#storylist").replaceChildren(...items.map(([k, n]) => el("li", {}, el("span", { class: "ic " + k }, mark[k]), n)));
 }
@@ -389,7 +412,11 @@ function kpis(a) {
   const c = (cls, l, v, s, tipText) => el("div", { class: "card kpi " + cls, "data-tip": tipText, tabindex: "0" }, el("div", { class: "l" }, l), el("div", { class: "v" }, v), el("div", { class: "s" }, s));
   $("#kpis").replaceChildren(
     c("teal", "Traffic carried", nf(a.total_traffic_gb, 1) + " GB", `day 1 ${nf(a.day1_traffic_gb, 0)} · day 2 ${nf(a.day2_traffic_gb, 0)} GB (${ch < 0 ? "" : "+"}${nf(ch, 1)}%)`, "Total downlink data over 48 hours. Each reading minus the previous one; a restart counts the new reading; a cell's first reading counts as 0."),
+<<<<<<< HEAD
     c("red", "Unplanned incidents", a.incidents_unplanned, `${nf(a.unplanned_down_cell_intervals)} cell-intervals down`, `${MINRUN} or more down intervals in a row on a cell, not fully inside an approved maintenance window.`),
+=======
+    c("red", "Unplanned incidents", a.incidents_unplanned, `${nf(a.unplanned_down_cell_intervals)} cell-intervals down`, "2 or more down intervals in a row on a cell, not fully inside an approved maintenance window."),
+>>>>>>> c80d178a225d27429b1db0e15ca69f30575e12bc
     c("blue", "Planned incidents", a.incidents_planned, "inside approved windows", "Incidents that sit fully inside the maintenance window of their site."),
     c("amber", "Sleeping cells", S.sleeping.length, "available but silent", "Cells that say they are up but carried (almost) no traffic when they were busy at the same time yesterday."),
     c("", "Average radio load (PRB)", nf(a.mean_prb_percent_all_readings, 2) + " %", "empty values ignored", "Mean PRB utilisation over all clean readings, after fixing the vendor that sends a 0 to 1 ratio."),
@@ -683,7 +710,10 @@ function redrawAll() { drawTimeline(); paintHeat(); drawGantt(); drawCellChart()
 (async function main() {
   try {
     const [sum, inc, sl, heat] = await Promise.all([getJSON("/api/summary"), getJSON("/api/incidents"), getJSON("/api/sleeping"), getJSON("/api/heatmap")]);
+<<<<<<< HEAD
     MINRUN = (sum.config && sum.config.MIN_INCIDENT_RUN) || 2; $("#minrun").textContent = MINRUN; $("#minmin").textContent = MINRUN * 5;
+=======
+>>>>>>> c80d178a225d27429b1db0e15ca69f30575e12bc
     FEED_MS = Date.parse(sum.feed.start_utc); NS = sum.feed.n_slots; DAY2 = sum.feed.day2_start_slot;
     S.view = [0, NS]; S.heat = heat; S.incidents = inc.incidents; S.sleeping = sl.sleeping; S.gb = sum.traffic_gb_per_slot;
     heat.cells.forEach((c, i) => (S.rowOf[c.id] = i));

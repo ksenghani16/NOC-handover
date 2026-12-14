@@ -82,6 +82,7 @@ class RuleTests(unittest.TestCase):
         ing, _ = f.run()
         self.assertEqual(ing["cells"]["S1-1"]["vol"][4], 600)
 
+<<<<<<< HEAD
     def test_r4_r5_missing_is_not_down_and_short_runs_are_not_incidents(self):
         k = C.MIN_INCIDENT_RUN
         f = Feed()
@@ -95,6 +96,19 @@ class RuleTests(unittest.TestCase):
         self.assertEqual(len(rep["incidents"]), 1)
         self.assertEqual((rep["incidents"][0]["start"], rep["incidents"][0]["end"]), (5, 5 + k))
         self.assertEqual(rep["answers"]["isolated_down_intervals_not_incidents"], 1 + (k - 1))
+=======
+    def test_r4_r5_missing_is_not_down_and_single_down_is_not_incident(self):
+        f = Feed()
+        for s in (5, 6):
+            f.add("S1-1", s, 0, avail=0)    # 2 down in a row -> incident
+        # slot 7 missing
+        f.add("S1-1", 8, 0, avail=0)        # isolated down
+        f.add("S1-1", 20, 0, avail=0)       # single down
+        _, rep = f.run()
+        self.assertEqual(len(rep["incidents"]), 1)
+        self.assertEqual((rep["incidents"][0]["start"], rep["incidents"][0]["end"]), (5, 7))
+        self.assertEqual(rep["answers"]["isolated_down_intervals_not_incidents"], 2)
+>>>>>>> c80d178a225d27429b1db0e15ca69f30575e12bc
 
     def test_r5_same_site_overlap_merges_but_touching_and_other_sites_do_not(self):
         f = Feed()
@@ -102,6 +116,7 @@ class RuleTests(unittest.TestCase):
             f.add("S1-1", s, 0, avail=0)    # 10-13
         for s in range(12, 16):
             f.add("S1-2", s, 0, avail=0)    # 12-15 overlaps -> same incident
+<<<<<<< HEAD
         for s in range(14, 18):
             f.add("S1-3", s, 0, avail=0)    # 14-17 overlaps too
         for s in range(30, 33):
@@ -113,6 +128,19 @@ class RuleTests(unittest.TestCase):
         _, rep = f.run()
         spans = sorted((i["site_id"], i["start"], i["end"]) for i in rep["incidents"])
         self.assertEqual(spans, [("S1", 10, 18), ("S1", 30, 33), ("S1", 33, 36), ("S2", 12, 15)])
+=======
+        for s in range(14, 16):
+            f.add("S1-3", s, 0, avail=0)    # 14-15 also overlaps
+        for s in range(30, 32):
+            f.add("S1-1", s, 0, avail=0)    # 30-31
+        for s in range(32, 34):
+            f.add("S1-2", s, 0, avail=0)    # 32-33 touches only -> separate
+        for s in range(12, 14):
+            f.add("S2-1", s, 0, avail=0)    # different site -> separate
+        _, rep = f.run()
+        spans = sorted((i["site_id"], i["start"], i["end"]) for i in rep["incidents"])
+        self.assertEqual(spans, [("S1", 10, 16), ("S1", 30, 32), ("S1", 32, 34), ("S2", 12, 14)])
+>>>>>>> c80d178a225d27429b1db0e15ca69f30575e12bc
         self.assertEqual(rep["incidents"][0]["cells"], ["S1-1", "S1-2", "S1-3"])
 
     def test_r6_planned_only_if_fully_inside_window_ist_converted(self):
@@ -123,7 +151,11 @@ class RuleTests(unittest.TestCase):
             f.add("S1-1", s, 0, avail=0)    # inside -> planned
         for s in (11, 12, 13):
             f.add("S1-2", s, 0, avail=0)    # 11-13 crosses the window end (12) -> unplanned
+<<<<<<< HEAD
         for s in (3, 4, 5):
+=======
+        for s in (3, 4):
+>>>>>>> c80d178a225d27429b1db0e15ca69f30575e12bc
             f.add("S2-1", s, 0, avail=0)    # inside the time but wrong site -> unplanned
         _, rep = f.run()
         by = {(i["site_id"], i["start"]): i for i in rep["incidents"]}
@@ -157,6 +189,7 @@ class RuleTests(unittest.TestCase):
         self.assertEqual(r1["incidents"], r4["incidents"])
 
 
+<<<<<<< HEAD
 class UpdateTests(unittest.TestCase):
     def test_late_rows_applied_to_saved_state_equal_a_full_rerun(self):
         base, late = Feed(), Feed()
@@ -195,6 +228,8 @@ class UpdateTests(unittest.TestCase):
         return path
 
 
+=======
+>>>>>>> c80d178a225d27429b1db0e15ca69f30575e12bc
 class SleepingTests(unittest.TestCase):
     def _feed(self):
         f = Feed()

@@ -11,6 +11,7 @@ from .server import serve
 def main():
     ap = argparse.ArgumentParser(prog="python -m noc", description="Night shift handover pipeline + console")
     sub = ap.add_subparsers(dest="cmd", required=True)
+<<<<<<< HEAD
     for name in ("build", "run", "bench", "serve", "update"):
         p = sub.add_parser(name)
         p.add_argument("--data", default="data", help="folder with kpi_5min.csv, cells.csv, maintenance.csv")
@@ -20,6 +21,14 @@ def main():
         if name == "update":
             p.add_argument("--late", required=True, help="late rows file, e.g. data/kpi_late.csv")
             p.add_argument("--serve", action="store_true", help="start the console afterwards")
+=======
+    for name in ("build", "run", "bench", "serve"):
+        p = sub.add_parser(name)
+        p.add_argument("--data", default="data", help="folder with kpi_5min.csv, cells.csv, maintenance.csv")
+        p.add_argument("--out", default="out/results.json")
+        if name in ("build", "run"):
+            p.add_argument("--workers", type=int, default=min(4, mp.cpu_count()))
+>>>>>>> c80d178a225d27429b1db0e15ca69f30575e12bc
         if name in ("serve", "run"):
             p.add_argument("--port", type=int, default=8000)
             p.add_argument("--host", default="127.0.0.1")
@@ -28,6 +37,7 @@ def main():
     if a.cmd == "bench":
         print(app.bench(a.data, (1, 2, 4)))
         return
+<<<<<<< HEAD
     if a.cmd == "update":
         before = None
         if os.path.exists(a.out):
@@ -42,6 +52,9 @@ def main():
         if not a.serve:
             return
     elif a.cmd in ("build", "run"):
+=======
+    if a.cmd in ("build", "run"):
+>>>>>>> c80d178a225d27429b1db0e15ca69f30575e12bc
         r = app.build(a.data, a.out, a.workers)
         i = r["ingest"]
         print("Read %s rows with %d worker(s) in %.2fs (%s rows/s). Wrote %s" %

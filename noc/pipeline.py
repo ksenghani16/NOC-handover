@@ -30,10 +30,17 @@ def _to_int(text):
         return int(float(text))
 
 
+<<<<<<< HEAD
 def _consume(inq, col, table):
     i_seq, i_ts, i_cell, i_dl, i_prb, i_rrc, i_drop, i_att, i_av = (col[c] for c in REQUIRED_COLUMNS)
     need = max(col[c] for c in REQUIRED_COLUMNS) + 1
     # table: cell_id -> [None | row tuple] * 576   (may start non-empty when we are applying late rows)
+=======
+def _consume(inq, col):
+    i_seq, i_ts, i_cell, i_dl, i_prb, i_rrc, i_drop, i_att, i_av = (col[c] for c in REQUIRED_COLUMNS)
+    need = max(col[c] for c in REQUIRED_COLUMNS) + 1
+    table = {}                       # cell_id -> [None | row tuple] * 576
+>>>>>>> c80d178a225d27429b1db0e15ca69f30575e12bc
     st = {"rows_seen": 0, "rows_bad": 0, "rows_bad_ts": 0, "rows_valid": 0}
 
     while True:
@@ -112,6 +119,7 @@ def _consume(inq, col, table):
                     "restarts": restarts, "first_slot": first_slot,
                     "drops": drops_total, "attempts": att_total}
     st["distinct"] = distinct
+<<<<<<< HEAD
     return out, st, table
 
 
@@ -121,6 +129,17 @@ def _worker(wid, inq, outq, col, table, keep):
         outq.put(("ok", wid, cells, st, table if keep else None))
     except Exception:
         outq.put(("error", wid, traceback.format_exc(), None, None))
+=======
+    return out, st
+
+
+def _worker(wid, inq, outq, col):
+    try:
+        cells, st = _consume(inq, col)
+        outq.put(("ok", wid, cells, st))
+    except Exception:
+        outq.put(("error", wid, traceback.format_exc(), None))
+>>>>>>> c80d178a225d27429b1db0e15ca69f30575e12bc
 
 
 def _put(q, item, procs):
@@ -133,12 +152,17 @@ def _put(q, item, procs):
                 raise RuntimeError("a worker died while the feed was being read")
 
 
+<<<<<<< HEAD
 def ingest(kpi_path, workers=4, state=None, keep_state=False):
     """Stream the file through `workers` processes. Returns dict with per-cell arrays + stats.
 
     state      : result of an earlier ingest(..., keep_state=True). The new rows are merged INTO it
                  (R1 still decides every duplicate), so late rows never need the old file again.
     keep_state : also return the per-cell tables so they can be saved and reused."""
+=======
+def ingest(kpi_path, workers=4):
+    """Stream the file through `workers` processes. Returns dict with per-cell arrays + stats."""
+>>>>>>> c80d178a225d27429b1db0e15ca69f30575e12bc
     workers = max(1, int(workers))
     t0 = time.perf_counter()
     ctx = mp.get_context()
@@ -153,11 +177,15 @@ def ingest(kpi_path, workers=4, state=None, keep_state=False):
         col = {name: i for i, name in enumerate(header)}
         cell_i = col["cell_id"]
 
+<<<<<<< HEAD
         tables = [{} for _ in range(workers)]
         if state:
             for cid, slots in state["tables"].items():
                 tables[owner(cid.encode(), workers)][cid] = slots
         procs = [ctx.Process(target=_worker, args=(w, inqs[w], outq, col, tables[w], keep_state), daemon=True)
+=======
+        procs = [ctx.Process(target=_worker, args=(w, inqs[w], outq, col), daemon=True)
+>>>>>>> c80d178a225d27429b1db0e15ca69f30575e12bc
                  for w in range(workers)]
         for p in procs:
             p.start()
@@ -184,17 +212,26 @@ def ingest(kpi_path, workers=4, state=None, keep_state=False):
             _put(inqs[w], None, procs)                # end-of-feed marker
 
     cells = {}
+<<<<<<< HEAD
     merged_tables = {}
     stats = {"rows_seen": 0, "rows_bad": 0, "rows_bad_ts": 0, "rows_valid": 0, "distinct": 0}
     for _ in range(workers):
         kind, wid, payload, st, tbl = outq.get()
+=======
+    stats = {"rows_seen": 0, "rows_bad": 0, "rows_bad_ts": 0, "rows_valid": 0, "distinct": 0}
+    for _ in range(workers):
+        kind, wid, payload, st = outq.get()
+>>>>>>> c80d178a225d27429b1db0e15ca69f30575e12bc
         if kind == "error":
             for p in procs:
                 p.terminate()
             raise RuntimeError("worker %d failed:\n%s" % (wid, payload))
         cells.update(payload)
+<<<<<<< HEAD
         if tbl is not None:
             merged_tables.update(tbl)
+=======
+>>>>>>> c80d178a225d27429b1db0e15ca69f30575e12bc
         for k in stats:
             stats[k] += st[k]
     for p in procs:
@@ -202,6 +239,7 @@ def ingest(kpi_path, workers=4, state=None, keep_state=False):
     seconds = time.perf_counter() - t0
     if stats["rows_seen"] != rows_read:
         raise RuntimeError("row count mismatch: routed %d, workers saw %d" % (rows_read, stats["rows_seen"]))
+<<<<<<< HEAD
     rows_this_run = rows_read
     result = {"cells": cells, "stats": dict(stats), "rows_read": rows_read, "rows_this_run": rows_this_run,
               "seconds": seconds, "workers": workers,
@@ -214,3 +252,8 @@ def ingest(kpi_path, workers=4, state=None, keep_state=False):
         result["state"] = {"tables": merged_tables, "rows_read": result["rows_read"],
                            "stats": {k: result["stats"][k] for k in ("rows_seen", "rows_bad", "rows_bad_ts", "rows_valid")}}
     return result
+=======
+    return {"cells": cells, "stats": stats, "rows_read": rows_read,
+            "seconds": seconds, "workers": workers,
+            "rows_per_sec": rows_read / seconds if seconds else 0.0}
+>>>>>>> c80d178a225d27429b1db0e15ca69f30575e12bc

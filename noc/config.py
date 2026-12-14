@@ -16,7 +16,11 @@ REQUIRED_COLUMNS = [
 ]
 
 # ---- rules ---------------------------------------------------------------
+<<<<<<< HEAD
 MIN_INCIDENT_RUN = 3               # R5 (changed by the change request): 3+ down intervals in a row
+=======
+MIN_INCIDENT_RUN = 2               # R5: 2+ down intervals in a row
+>>>>>>> c80d178a225d27429b1db0e15ca69f30575e12bc
 MERGE_TOUCHING = False             # R5: back-to-back (not overlapping) incidents stay separate
 
 # ---- sleeping cells (our own method, see README) -------------------------
